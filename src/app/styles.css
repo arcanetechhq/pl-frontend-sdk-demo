@@ -1,0 +1,436 @@
+:root {
+  --text: #9ca3af;
+  --text-h: #f4f4f5;
+  --bg: #0f1117;
+  --panel: #171a22;
+  --border: #2a3040;
+  --accent: #6ee7b7;
+  --accent-text: #042f1e;
+  --danger: #fca5a5;
+  --muted: #8b93a7;
+  --shadow: rgba(0, 0, 0, 0.35) 0 12px 30px;
+  --sans: Inter, system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+  font: 16px/1.5 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(circle at top, #1c2433 0%, transparent 42%), var(--bg);
+}
+
+h1,
+h2,
+strong {
+  color: var(--text-h);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+button {
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.button-secondary {
+  background: transparent;
+  color: var(--text-h);
+  border: 1px solid var(--border);
+}
+
+.app-shell {
+  width: min(960px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 32px 0 64px;
+  display: grid;
+  gap: 20px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.wallet-button-wrap {
+  position: relative;
+  margin-left: auto;
+}
+
+.wallet-button {
+  width: fit-content;
+  height: fit-content;
+}
+
+.wallet-button-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: not-allowed;
+}
+
+.wallet-button-wrap.is-locked .wallet-button {
+  pointer-events: none;
+}
+
+.dashboard-body {
+  display: grid;
+  gap: 20px;
+}
+
+.app-shell.is-session-locked > :not(.modal-backdrop):not(.topbar),
+.app-shell.has-modal > :not(.modal-backdrop):not(.topbar) {
+  pointer-events: none;
+}
+
+.app-shell.is-session-locked .wallet-button-wrap.is-locked {
+  pointer-events: auto;
+}
+
+.panel,
+.empty-state {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+
+.account-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.account-identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.account-status {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.address-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.address-row code {
+  font-size: 0.86rem;
+}
+
+.copy-button {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.7rem;
+  background: #12151c;
+  color: var(--text-h);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+.account-register {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.balances-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.balance-column {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.balance-column h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.token-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  /* border: 1px solid var(--border); */
+  border-radius: 12px;
+  background: #12151c;
+}
+
+.token-icon {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border-radius: 999px;
+  background-color: white;
+}
+
+.token-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.token-ticker {
+  color: var(--text-h);
+}
+
+.token-amounts {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.token-fiat {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  color: var(--text-h);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.pending-escrow h2 {
+  margin-bottom: 0.35rem;
+}
+
+.pending-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pending-list li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #12151c;
+}
+
+.pending-list li strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-list li button {
+  margin-top: 8px;
+  justify-self: start;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.actions button {
+  min-height: 52px;
+}
+
+.status-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-badge--unregistered {
+  background: #422006;
+  color: #fcd34d;
+}
+
+.status-badge--registered {
+  background: #052e16;
+  color: #86efac;
+}
+
+.banner,
+.error-text {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-dismiss {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.6rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  font-size: 0.8rem;
+}
+
+.banner {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+.error-text {
+  background: #3f1d1d;
+  color: var(--danger);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5, 7, 12, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(460px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.modal form,
+.modal label {
+  display: grid;
+  gap: 8px;
+}
+
+.modal input {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: #10131a;
+  color: var(--text-h);
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.progress-log {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .topbar,
+  .balances-board,
+  .actions,
+  .account-identity {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .topbar {
+    align-items: stretch;
+  }
+
+  .account-status {
+    justify-items: start;
+  }
+
+  .address-row {
+    flex-wrap: wrap;
+  }
+}
