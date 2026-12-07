@@ -22,9 +22,9 @@ function standPoolView(planId: string): PoolView {
     if (current !== undefined) {
       return current;
     }
-    const request = fetch(`/plans/${encodeURIComponent(planId)}/presence`).then(
-      (response) => response.json() as Promise<PresenceReport>,
-    );
+    const request = fetch(
+      `${standConfig.apiBase}/plans/${encodeURIComponent(planId)}/presence`,
+    ).then((response) => response.json() as Promise<PresenceReport>);
     presenceRequests.set(planId, request);
     void request.finally(() => {
       if (presenceRequests.get(planId) === request) {

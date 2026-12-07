@@ -44,12 +44,19 @@ function stellarPrivacyWasm(): Plugin {
   };
 }
 
-const planApiOrigin =
-  loadEnv(
-    process.env.NODE_ENV === "production" ? "production" : "development",
-    path.dirname(fileURLToPath(import.meta.url)),
-    "",
-  ).PLAN_API_ORIGIN || "http://127.0.0.1:5196";
+const planEnv = loadEnv(
+  process.env.NODE_ENV === "production" ? "production" : "development",
+  path.dirname(fileURLToPath(import.meta.url)),
+  "",
+);
+const planApiOrigin = (
+  process.env.VITE_PLAN_API_ORIGIN ||
+  process.env.PLAN_API_ORIGIN ||
+  planEnv.VITE_PLAN_API_ORIGIN ||
+  planEnv.PLAN_API_ORIGIN ||
+  "http://127.0.0.1:5196"
+).replace(/\/$/, "");
+process.env.VITE_PLAN_API_ORIGIN = planApiOrigin;
 
 const planApiProxy = {
   "/plans": {

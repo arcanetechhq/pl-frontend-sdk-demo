@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogTitle, Typography } from "@mui/material";
 import { initWalletKit, StellarWalletsKit } from "@entities/wallet";
+import { standConfig } from "@shared/config";
 import { Button } from "@shared/ui";
 
 export function AccountGate(props: {
@@ -55,11 +56,13 @@ function FundDialog(props: {
         <Button
           data-testid="fund-faucet"
           onClick={() => {
-            void fetch(
-              `https://friendbot.stellar.org/?addr=${encodeURIComponent(props.account)}`,
-            )
+            void fetch(`${standConfig.apiBase}/plans/faucet`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ address: props.account }),
+            })
               .then(async (response) => {
-                if (!response.ok && response.status !== 400) {
+                if (!response.ok) {
                   throw new Error(await response.text());
                 }
                 props.onFunded();
