@@ -87,6 +87,13 @@ button:disabled {
   gap: 16px;
 }
 
+.plan-nav {
+  align-self: center;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .eyebrow {
   margin: 0 0 4px;
   text-transform: uppercase;

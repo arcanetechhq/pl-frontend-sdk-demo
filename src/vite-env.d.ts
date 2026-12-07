@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_RELAY_ORIGIN?: string
   readonly VITE_ZK_CONFIG_NONCE?: string
   readonly VITE_PRICE_XLM?: string
+  readonly VITE_STANDARD_INTERVAL?: string
+  readonly VITE_POOL_RPC_URL?: string
 }
 
 interface ImportMeta {
