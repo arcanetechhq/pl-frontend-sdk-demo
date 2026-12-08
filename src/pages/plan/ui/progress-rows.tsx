@@ -138,8 +138,11 @@ function stepArticle(step: {
               sx={{ display: "flex", justifyContent: "space-between", mt: 1 }}
             >
               <Typography color="text.secondary">Free tokens</Typography>
-              <Typography data-testid="free-tokens">
-                {step.freeTokens.toString()}
+              <Typography
+                data-testid="free-tokens"
+                data-base={step.freeTokens.toString()}
+              >
+                {formatAmount(step.freeTokens)}
               </Typography>
             </Box>
             {step.transactionId === undefined ? null : (

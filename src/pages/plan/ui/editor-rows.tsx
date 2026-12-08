@@ -161,6 +161,7 @@ function Rail() {
 function StepFields(props: { step: Step; role: string; short: Set<Step> }) {
   const { step, role } = props;
   const underfunded = props.short.has(step);
+  const pinned = pinnedOutputAmount(step);
   const title =
     role === "deposit"
       ? "Deposit"
@@ -205,7 +206,8 @@ function StepFields(props: { step: Step; role: string; short: Set<Step> }) {
         label="Free tokens"
         testId="free-tokens"
         role={role}
-        value={step.freeTokens.toString()}
+        value={formatAmount(step.freeTokens)}
+        base={step.freeTokens.toString()}
       />
       <Receipt
         label="Interval"
@@ -217,7 +219,8 @@ function StepFields(props: { step: Step; role: string; short: Set<Step> }) {
         label="Pinned output"
         testId="pinned-output-amount"
         role={role}
-        value={pinnedOutputAmount(step)}
+        value={formatAmount(pinned)}
+        base={pinned.toString()}
       />
     </Stack>
   );
@@ -249,21 +252,26 @@ function Receipt(props: {
   testId: string;
   role: string;
   value: string;
+  base?: string;
 }) {
   return (
     <Box sx={{ display: "flex", justifyContent: "space-between" }}>
       <Typography color="text.secondary">{props.label}</Typography>
-      <Typography data-testid={props.testId} data-role={props.role}>
+      <Typography
+        data-testid={props.testId}
+        data-role={props.role}
+        data-base={props.base}
+      >
         {props.value}
       </Typography>
     </Box>
   );
 }
 
-function pinnedOutputAmount(step: Step): string {
+function pinnedOutputAmount(step: Step): bigint {
   let total = 0n;
   for (const note of step.pinnedOutputs) {
     total += note.plaintext.amount;
   }
-  return total.toString();
+  return total;
 }
