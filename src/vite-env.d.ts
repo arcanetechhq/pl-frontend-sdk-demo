@@ -16,6 +16,7 @@ interface ImportMetaEnv {
   readonly VITE_STANDARD_INTERVAL?: string;
   readonly VITE_PLAN_API_ORIGIN?: string;
   readonly VITE_POOL_RPC_URL?: string;
+  readonly VITE_PLAN_ASSET_CONTRACT?: string;
 }
 
 interface ImportMeta {
