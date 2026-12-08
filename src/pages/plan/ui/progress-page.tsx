@@ -1,17 +1,12 @@
-import {
-  createPlanClient,
-  type PlanProgress,
-  type PoolView,
-} from "@arcanetech/privacy-sdk-automatization-client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
-import { standConfig } from "@shared/config";
-import { formatAmount } from "@shared/lib";
-import { requestDepositSigning } from "../api/signing-job";
-import { loadShownPlan, type ShownPlan } from "../model/progress";
-import { signDepositAuthorization } from "../model/sign-deposit";
-
-const planClient = createPlanClient({ baseUrl: standConfig.apiBase });
+import type { PoolView } from "@arcanetech/privacy-sdk-automatization-client";
+import {
+  showPlanProgress,
+  signPlanDeposit,
+  type PlanView,
+} from "../model/payout-identity-live";
+import { PlanSequence } from "./plan-sequence";
 
 export function ProgressPage() {
   const { id = "" } = useParams();
@@ -21,23 +16,20 @@ export function ProgressPage() {
     poolViewFor(planId: string): PoolView;
   }>();
   const { account, setError, poolViewFor: viewFor } = state;
-  const [shown, setShown] = useState<ShownPlan | undefined>(undefined);
-  const shownRef = useRef<ShownPlan | undefined>(undefined);
+  const [view, setView] = useState<PlanView | undefined>(undefined);
 
   useEffect(() => {
     let stopped = false;
     let running = false;
-    shownRef.current = undefined;
     const tick = () => {
       if (running) {
         return;
       }
       running = true;
-      void loadShownPlan(id, viewFor(id), account, shownRef.current)
+      void showPlanProgress(id, account, viewFor(id))
         .then((next) => {
           if (!stopped) {
-            shownRef.current = next;
-            setShown(next);
+            setView(next);
           }
         })
         .catch((error: unknown) => {
@@ -57,59 +49,31 @@ export function ProgressPage() {
     };
   }, [account, id, setError, viewFor]);
 
-  const counts =
-    shown === undefined ? undefined : executionCount(shown.progress);
   return (
     <section className="panel">
       <h2>
         Plan <span data-testid="plan-id">{id}</span>
       </h2>
-      {shown === undefined || counts === undefined ? (
+      {view === undefined ? (
         <p>Loading plan…</p>
       ) : (
         <>
           <p>
-            {counts.done} of {counts.total}
+            {view.done} of {view.total}
           </p>
-          <ol className="plan-sequence">
-            {shown.progress.rows.map((row, index) => (
-              <li key={index}>
-                <article>
-                  <strong>{row.kind === "deposit" ? "Deposit" : row.account}</strong>
-                  <span>{formatAmount(row.amount)}</span>
-                  <span>
-                    {index === shown.waitingRow
-                      ? "Waiting"
-                      : row.kind === "deposit"
-                        ? row.step.executed
-                          ? "Done"
-                          : "Pending"
-                        : row.withdrawal.executed
-                          ? "Done"
-                          : "Pending"}
-                  </span>
-                </article>
-              </li>
-            ))}
-          </ol>
+          <PlanSequence view={view} />
         </>
       )}
-      {shown?.invocation === undefined ? null : (
+      {view?.awaitingSignature !== true ? null : (
         <button
           type="button"
           data-testid="sign-deposit-authorization"
           onClick={() => {
-            void requestDepositSigning(id, state.account)
-              .then((invocation) => {
-                if (invocation === undefined) {
-                  throw new Error("No Deposit is waiting for a signature");
-                }
-                return signDepositAuthorization(invocation, state.account);
-              })
-              .then((signature) => planClient.authorizeDeposit(id, signature, state.account))
-              .catch((error: unknown) => {
-                state.setError(error instanceof Error ? error.message : "Wallet did not sign");
-              });
+            void signPlanDeposit(id, state.account).catch((error: unknown) => {
+              state.setError(
+                error instanceof Error ? error.message : "Wallet did not sign",
+              );
+            });
           }}
         >
           Sign Deposit authorization
@@ -117,27 +81,4 @@ export function ProgressPage() {
       )}
     </section>
   );
-}
-
-function executionCount(progress: PlanProgress): {
-  done: number;
-  total: number;
-} {
-  let done = 0;
-  let total = 0;
-  for (const row of progress.rows) {
-    const steps =
-      row.kind === "deposit"
-        ? [row.step]
-        : row.transfer === undefined
-          ? [row.withdrawal]
-          : [row.transfer, row.withdrawal];
-    for (const step of steps) {
-      total += 1;
-      if (step.executed) {
-        done += 1;
-      }
-    }
-  }
-  return { done, total };
 }
