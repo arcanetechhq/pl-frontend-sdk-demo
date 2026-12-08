@@ -3,15 +3,13 @@ import {
   type PlanProgress,
   type PoolView,
 } from "@arcanetech/privacy-sdk-automatization-client";
-import { Box, LinearProgress, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { standConfig } from "@shared/config";
-import { Button } from "@shared/ui";
+import { formatAmount } from "@shared/lib";
 import { requestDepositSigning } from "../api/signing-job";
 import { loadShownPlan, type ShownPlan } from "../model/progress";
 import { signDepositAuthorization } from "../model/sign-deposit";
-import { ProgressRows } from "./progress-rows";
 
 const planClient = createPlanClient({ baseUrl: standConfig.apiBase });
 
@@ -62,81 +60,62 @@ export function ProgressPage() {
   const counts =
     shown === undefined ? undefined : executionCount(shown.progress);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-4 pb-24">
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-        }}
-      >
-        <Typography color="text.secondary">Plan</Typography>
-        <Typography data-testid="plan-id">{id}</Typography>
-      </Box>
-      {shown === undefined || counts === undefined ? null : (
+    <section className="panel">
+      <h2>
+        Plan <span data-testid="plan-id">{id}</span>
+      </h2>
+      {shown === undefined || counts === undefined ? (
+        <p>Loading plan…</p>
+      ) : (
         <>
-          <Typography variant="body2">
+          <p>
             {counts.done} of {counts.total}
-          </Typography>
-          <LinearProgress
-            variant="determinate"
-            value={counts.total === 0 ? 0 : (counts.done / counts.total) * 100}
-            sx={{
-              bgcolor: "#e8def8",
-              "& .MuiLinearProgress-bar": { bgcolor: "#6750a4" },
-            }}
-          />
-          <ProgressRows
-            plan={shown.plan}
-            progress={shown.progress}
-            waitingRow={shown.waitingRow}
-          />
+          </p>
+          <ol className="plan-sequence">
+            {shown.progress.rows.map((row, index) => (
+              <li key={index}>
+                <article>
+                  <strong>{row.kind === "deposit" ? "Deposit" : row.account}</strong>
+                  <span>{formatAmount(row.amount)}</span>
+                  <span>
+                    {index === shown.waitingRow
+                      ? "Waiting"
+                      : row.kind === "deposit"
+                        ? row.step.executed
+                          ? "Done"
+                          : "Pending"
+                        : row.withdrawal.executed
+                          ? "Done"
+                          : "Pending"}
+                  </span>
+                </article>
+              </li>
+            ))}
+          </ol>
         </>
       )}
       {shown?.invocation === undefined ? null : (
-        <Box
-          sx={{
-            position: "fixed",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            bgcolor: "#ffffff",
-            borderTop: "1px solid #cac4d0",
-            py: 2,
-            zIndex: 10,
+        <button
+          type="button"
+          data-testid="sign-deposit-authorization"
+          onClick={() => {
+            void requestDepositSigning(id, state.account)
+              .then((invocation) => {
+                if (invocation === undefined) {
+                  throw new Error("No Deposit is waiting for a signature");
+                }
+                return signDepositAuthorization(invocation, state.account);
+              })
+              .then((signature) => planClient.authorizeDeposit(id, signature, state.account))
+              .catch((error: unknown) => {
+                state.setError(error instanceof Error ? error.message : "Wallet did not sign");
+              });
           }}
         >
-          <div className="mx-auto max-w-3xl px-4">
-            <Button
-              size="large"
-              fullWidth
-              data-testid="sign-deposit-authorization"
-              onClick={() => {
-                void requestDepositSigning(id, state.account)
-                  .then((invocation) => {
-                    if (invocation === undefined) {
-                      throw new Error("No Deposit is waiting for a signature");
-                    }
-                    return signDepositAuthorization(invocation, state.account);
-                  })
-                  .then((signature) =>
-                    planClient.authorizeDeposit(id, signature, state.account),
-                  )
-                  .catch((error: unknown) => {
-                    state.setError(
-                      error instanceof Error
-                        ? error.message
-                        : "Wallet did not sign",
-                    );
-                  });
-              }}
-            >
-              Sign Deposit authorization
-            </Button>
-          </div>
-        </Box>
+          Sign Deposit authorization
+        </button>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -34,19 +34,19 @@ function PlanChrome() {
   const state = usePlanState();
   const showPlan = state.ready && state.account.length > 0 && state.funded;
   return (
-    <Box className="plan-app" sx={{ minHeight: "100vh", bgcolor: "#f7f2fa" }}>
+    <Box className="plan-app app-shell" sx={{ minHeight: "100vh" }}>
       <AppBar
         position="sticky"
         color="inherit"
         elevation={0}
-        sx={{ bgcolor: "#f7f2fa", borderBottom: "1px solid #cac4d0" }}
+        sx={{ bgcolor: "transparent", color: "#f4f4f5", borderBottom: "1px solid #2a3040" }}
       >
         <Toolbar>
           <Typography
             variant="h6"
             component={Link}
             to="/"
-            sx={{ flexGrow: 1, color: "#1d1b20", textDecoration: "none" }}
+            sx={{ flexGrow: 1, color: "#f4f4f5", textDecoration: "none" }}
           >
             Transfers
           </Typography>

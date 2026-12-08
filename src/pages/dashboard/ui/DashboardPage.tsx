@@ -6,6 +6,7 @@ import { BalancesBoard } from '@widgets/balances-board'
 import { EscrowLists } from '@widgets/escrow-lists'
 import { Header } from '@widgets/header'
 import { OperationsBar } from '@widgets/operations-bar'
+import { PayoutPlanForm } from './PayoutPlanForm'
 import { useDashboard } from '../useDashboard'
 
 const MODAL_COPY = {
@@ -101,6 +102,8 @@ export function DashboardPage() {
             enabled={session.operationsEnabled}
             onSelect={session.openModal}
           />
+
+          {session.clientReady ? <PayoutPlanForm owner={session.address} /> : null}
         </div>
       )}
 

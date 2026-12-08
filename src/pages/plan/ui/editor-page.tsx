@@ -1,253 +1,116 @@
-import { createPlanClient } from "@arcanetech/privacy-sdk-automatization-client";
-import { Box, Card, CardContent, Typography } from "@mui/material";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
-import { standConfig } from "@shared/config";
-import { parseAmount } from "@shared/lib";
-import { Button, TextField } from "@shared/ui";
-import { requestInitialSigning } from "../api/signing-job";
-import { emptyDraft, withPlan, type EditorDraft } from "../model/draft";
-import { signDepositAuthorization } from "../model/sign-deposit";
-import { usePayoutTrustlines } from "../model/trustline";
-import { EditorRows } from "./editor-rows";
-import { PayoutForm } from "./payout-form";
+import { createPlanClient } from '@arcanetech/privacy-sdk-automatization-client'
+import type { Plan } from '@arcanetech/privacy-sdk-automatization-plan'
+import { useState } from 'react'
+import { useNavigate, useOutletContext } from 'react-router-dom'
+import { standConfig } from '@shared/config'
+import { formatAmount } from '@shared/lib'
+import { requestInitialSigning } from '../api/signing-job'
+import { payoutIntervals } from '../model/schedule'
+import { clearPreview, readPreview } from '../model/preview-store'
+import { signDepositAuthorization } from '../model/sign-deposit'
 
-const planClient = createPlanClient({ baseUrl: standConfig.apiBase });
+const planClient = createPlanClient({ baseUrl: standConfig.apiBase })
 
 export function EditorPage() {
-  const state = useOutletContext<{
-    account: string;
-    setError(message: string): void;
-  }>();
-  const navigate = useNavigate();
-  const [draft, setDraft] = useState<EditorDraft>(emptyDraft);
-  const [signing, setSigning] = useState(false);
-  const signingRef = useRef(false);
-  const plan = draft.plan;
-  const payoutAccounts = useMemo(
-    () =>
-      plan === undefined
-        ? []
-        : plan.rows.flatMap((row) =>
-            row.kind === "payout" ? [row.account] : [],
-          ),
-    [plan],
-  );
-  const trust = usePayoutTrustlines(payoutAccounts);
-  const confirmBlocked =
-    signing ||
-    trust.pending ||
-    trust.missing.size > 0 ||
-    trust.error.length > 0;
+  const state = useOutletContext<{ account: string; setError(message: string): void }>()
+  const navigate = useNavigate()
+  const [preview, setPreview] = useState(readPreview)
+  const [signing, setSigning] = useState(false)
 
-  useEffect(() => {
-    if (trust.error.length > 0) {
-      state.setError(trust.error);
+  if (preview === undefined) {
+    return (
+      <section className="panel">
+        <h2>No plan to sign</h2>
+        <p>Create a plan from the dashboard.</p>
+        <button type="button" onClick={() => void navigate('/')}>
+          Back to dashboard
+        </button>
+      </section>
+    )
+  }
+
+  async function sign() {
+    if (preview === undefined || signing) {
+      return
     }
-  }, [state, trust.error]);
-
-  async function run(
-    action: () => Promise<EditorDraft | string>,
-  ): Promise<void> {
+    setSigning(true)
+    state.setError('')
     try {
-      const next = await action();
-      if (typeof next === "string") {
-        navigate(`/plan/plans/${next}`);
-        return;
+      const intervals = payoutIntervals(preview.payouts, Date.now())
+      let plan = preview.plan
+      let payoutIndex = 0
+      for (const [rowIndex, row] of plan.rows.entries()) {
+        if (row.kind !== 'payout') {
+          continue
+        }
+        const interval = intervals[payoutIndex]
+        payoutIndex += 1
+        if (interval === undefined) {
+          throw new Error('Payout time must be in the future.')
+        }
+        plan = await planClient.replaceStepInterval(plan, { rowIndex, role: 'withdrawal' }, interval)
       }
-      setDraft(next);
-      if (trust.error.length === 0) {
-        state.setError("");
-      }
+      const covered = await planClient.coverFees(plan)
+      const invocation = await requestInitialSigning(covered, state.account)
+      const signature = await signDepositAuthorization(invocation, state.account)
+      const saved = await planClient.confirm(covered, signature, state.account)
+      clearPreview()
+      void navigate(`/plan/plans/${saved.id}`)
     } catch (error) {
-      state.setError(error instanceof Error ? error.message : "Request failed");
+      state.setError(error instanceof Error ? error.message : 'Request failed')
+    } finally {
+      setSigning(false)
     }
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-4">
-      <PayoutForm
-        disabled={signing}
-        onInvalid={state.setError}
-        onAdd={(account, amount) => {
-          void run(async () => {
-            const recipients = [...draft.recipients, { account, amount }];
-            return { recipients, plan: await planClient.compose(recipients) };
-          });
-        }}
-      />
-      {plan === undefined ? null : (
-        <EditorRows
-          plan={plan}
-          locked={signing}
-          missing={trust.missing}
-          onInsert={(account) => {
-            const rowIndex = plan.rows.findIndex(
-              (row) => row.kind === "payout" && row.account === account,
-            );
-            void run(async () =>
-              withPlan(draft, await planClient.insertDeposit(plan, rowIndex)),
-            );
-          }}
-        />
-      )}
-      <Card variant="outlined" sx={{ borderColor: "#cac4d0" }}>
-        <CardContent>
-          <form
-            className="flex flex-col gap-4"
-            data-testid="move-form"
-            onSubmit={(event: FormEvent<HTMLFormElement>) => {
-              event.preventDefault();
-              if (plan === undefined || signing) {
-                return;
-              }
-              const data = new FormData(event.currentTarget);
-              void run(async () =>
-                withPlan(
-                  draft,
-                  await planClient.moveDepositAmount(plan, {
-                    fromRowIndex: Number(data.get("from")),
-                    toRowIndex: Number(data.get("to")),
-                    amount: parseAmount(String(data.get("amount") ?? "")),
-                  }),
-                ),
-              );
-            }}
-          >
-            <TextField
-              label="From row"
-              data-testid="move-from-row"
-              name="from"
-            />
-            <TextField label="To row" data-testid="move-to-row" name="to" />
-            <TextField label="Amount" data-testid="move-amount" name="amount" />
-            <Button
-              fullWidth
-              type="submit"
-              color="secondary"
-              data-testid="move-deposit-amount"
-              disabled={signing}
-            >
-              Move amount
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-      <Card variant="outlined" sx={{ borderColor: "#cac4d0" }}>
-        <CardContent>
-          <form
-            className="flex flex-col gap-4"
-            data-testid="interval-form"
-            onSubmit={(event: FormEvent<HTMLFormElement>) => {
-              event.preventDefault();
-              if (plan === undefined || signing) {
-                return;
-              }
-              const interval = BigInt(
-                String(
-                  new FormData(event.currentTarget).get("interval") ?? "0",
-                ),
-              );
-              void run(() => retimed(draft, interval));
-            }}
-          >
-            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-              <Typography color="text.secondary">Standard interval</Typography>
-              <Typography data-testid="standard-interval">
-                {standConfig.standardInterval}
-              </Typography>
-            </Box>
-            <TextField
-              label="Other interval"
-              data-testid="other-interval"
-              name="interval"
-              defaultValue="0"
-            />
-            <Button
-              fullWidth
-              type="submit"
-              color="secondary"
-              data-testid="set-other-intervals"
-              disabled={signing}
-            >
-              Set other Step intervals
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-      {plan === undefined ? null : (
-        <Button
-          fullWidth
-          size="large"
-          data-testid="confirm-plan"
-          disabled={confirmBlocked}
-          loading={signing}
-          loadingPosition="start"
+    <section className="panel">
+      <h2>Review plan</h2>
+      <ol className="plan-sequence">
+        {preview.plan.rows.map((row, index) => (
+          <li key={index}>
+            <PlanStep row={row} />
+          </li>
+        ))}
+      </ol>
+      <div className="modal-actions">
+        <button
+          type="button"
+          className="button-secondary"
           onClick={() => {
-            if (signingRef.current || confirmBlocked) {
-              return;
-            }
-            signingRef.current = true;
-            setSigning(true);
-            void run(() => confirmDraft(draft, state.account)).finally(() => {
-              signingRef.current = false;
-              setSigning(false);
-            });
+            clearPreview()
+            setPreview(undefined)
+            void navigate('/')
           }}
         >
-          Confirm
-        </Button>
-      )}
-    </div>
-  );
+          Discard
+        </button>
+        <button type="button" disabled={signing} onClick={() => void sign()}>
+          {signing ? 'Signing…' : 'Sign deposit'}
+        </button>
+      </div>
+    </section>
+  )
 }
 
-async function retimed(
-  draft: EditorDraft,
-  interval: bigint,
-): Promise<EditorDraft> {
-  if (draft.plan === undefined) {
-    return draft;
+function PlanStep(props: { row: Plan['rows'][number] }) {
+  const { row } = props
+  if (row.kind === 'deposit') {
+    return (
+      <article>
+        <strong>Initial deposit</strong>
+        <span>{formatAmount(row.amount)}</span>
+      </article>
+    )
   }
-  let plan = draft.plan;
-  for (const [rowIndex, row] of plan.rows.entries()) {
-    if (row.kind === "deposit") {
-      if (rowIndex === 0) {
-        continue;
-      }
-      plan = await planClient.replaceStepInterval(
-        plan,
-        { rowIndex, role: "deposit" },
-        interval,
-      );
-      continue;
-    }
-    if (row.transfer !== undefined) {
-      plan = await planClient.replaceStepInterval(
-        plan,
-        { rowIndex, role: "transfer" },
-        interval,
-      );
-    }
-    plan = await planClient.replaceStepInterval(
-      plan,
-      { rowIndex, role: "withdrawal" },
-      interval,
-    );
-  }
-  return withPlan(draft, plan);
-}
-
-async function confirmDraft(
-  draft: EditorDraft,
-  account: string,
-): Promise<string> {
-  if (draft.plan === undefined) {
-    throw new Error("Add a Payout before confirming");
-  }
-  const covered = await planClient.coverFees(draft.plan);
-  const invocation = await requestInitialSigning(covered, account);
-  const signature = await signDepositAuthorization(invocation, account);
-  const saved = await planClient.confirm(covered, signature, account);
-  return saved.id;
+  const privateReceipt = row.withdrawal.pinnedOutputs.some((note) => note.plaintext.accumulator === '')
+  return (
+    <article>
+      <strong>{privateReceipt ? 'Private note' : 'Withdrawal'}</strong>
+      <span>{row.account}</span>
+      <span>{formatAmount(row.amount)}</span>
+      {row.transfer === undefined ? null : <span>Transfer waits {row.transfer.interval.toString()} ms</span>}
+      <span>Pays after {row.withdrawal.interval.toString()} ms</span>
+    </article>
+  )
 }
