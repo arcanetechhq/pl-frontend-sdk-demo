@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { standConfig } from '@shared/config'
 import { Button, TextField } from '@shared/ui'
+import { requestInitialSigning } from '../api/signing-job'
 import { emptyDraft, withPlan, type EditorDraft } from '../model/draft'
 import { signDepositAuthorization } from '../model/sign-deposit'
 import { EditorRows } from './editor-rows'
@@ -154,7 +155,7 @@ async function confirmDraft(draft: EditorDraft, account: string): Promise<string
     throw new Error('Add a Payout before confirming')
   }
   const covered = await planClient.coverFees(draft.plan)
-  const invocation = await planClient.initialDepositInvocation(covered, account)
+  const invocation = await requestInitialSigning(covered, account)
   const signature = await signDepositAuthorization(invocation, account)
   const saved = await planClient.confirm(covered, signature, account)
   return saved.id

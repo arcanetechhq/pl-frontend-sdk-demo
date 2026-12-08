@@ -4,10 +4,11 @@ import {
   type PoolView,
 } from "@arcanetech/privacy-sdk-automatization-client";
 import { Box, LinearProgress, Typography } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { standConfig } from "@shared/config";
 import { Button } from "@shared/ui";
+import { requestDepositSigning } from "../api/signing-job";
 import { loadShownPlan, type ShownPlan } from "../model/progress";
 import { signDepositAuthorization } from "../model/sign-deposit";
 import { ProgressRows } from "./progress-rows";
@@ -23,18 +24,21 @@ export function ProgressPage() {
   }>();
   const { account, setError, poolViewFor: viewFor } = state;
   const [shown, setShown] = useState<ShownPlan | undefined>(undefined);
+  const shownRef = useRef<ShownPlan | undefined>(undefined);
 
   useEffect(() => {
     let stopped = false;
     let running = false;
+    shownRef.current = undefined;
     const tick = () => {
       if (running) {
         return;
       }
       running = true;
-      void loadShownPlan(id, viewFor(id), account)
+      void loadShownPlan(id, viewFor(id), account, shownRef.current)
         .then((next) => {
           if (!stopped) {
+            shownRef.current = next;
             setShown(next);
           }
         })
@@ -108,8 +112,7 @@ export function ProgressPage() {
               fullWidth
               data-testid="sign-deposit-authorization"
               onClick={() => {
-                void planClient
-                  .depositToSign(id, state.account)
+                void requestDepositSigning(id, state.account)
                   .then((invocation) => {
                     if (invocation === undefined) {
                       throw new Error("No Deposit is waiting for a signature");
