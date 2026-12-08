@@ -3,6 +3,7 @@ import { Box, Card, CardContent, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { standConfig } from "@shared/config";
+import { parseAmount } from "@shared/lib";
 import { Button, TextField } from "@shared/ui";
 import { requestInitialSigning } from "../api/signing-job";
 import { emptyDraft, withPlan, type EditorDraft } from "../model/draft";
@@ -67,12 +68,10 @@ export function EditorPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-4">
       <PayoutForm
         disabled={signing}
+        onInvalid={state.setError}
         onAdd={(account, amount) => {
           void run(async () => {
-            const recipients = [
-              ...draft.recipients,
-              { account, amount: BigInt(amount) },
-            ];
+            const recipients = [...draft.recipients, { account, amount }];
             return { recipients, plan: await planClient.compose(recipients) };
           });
         }}
@@ -109,7 +108,7 @@ export function EditorPage() {
                   await planClient.moveDepositAmount(plan, {
                     fromRowIndex: Number(data.get("from")),
                     toRowIndex: Number(data.get("to")),
-                    amount: BigInt(String(data.get("amount"))),
+                    amount: parseAmount(String(data.get("amount") ?? "")),
                   }),
                 ),
               );

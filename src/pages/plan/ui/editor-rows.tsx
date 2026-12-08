@@ -18,6 +18,7 @@ import {
   type Plan,
   type Step,
 } from "@arcanetech/privacy-sdk-automatization-plan";
+import { formatAmount } from "@shared/lib";
 import { Button } from "@shared/ui";
 import type { PayoutAsset } from "../model/trustline";
 import { TrustlineNote } from "./trustline-note";
@@ -60,7 +61,7 @@ export function EditorRows(props: {
                       {index === 0 ? "Initial Deposit" : "Deposit"}
                     </Typography>
                     <Typography variant="h5">
-                      {row.amount.toString()}
+                      {formatAmount(row.amount)}
                     </Typography>
                   </Box>
                   <StepFields step={row.step} role="deposit" short={short} />
@@ -73,7 +74,7 @@ export function EditorRows(props: {
             key={index}
             index={index}
             account={row.account}
-            amount={row.amount.toString()}
+            amount={row.amount}
             transfer={row.transfer}
             withdrawal={row.withdrawal}
             short={short}
@@ -90,7 +91,7 @@ export function EditorRows(props: {
 function PayoutRow(props: {
   index: number;
   account: string;
-  amount: string;
+  amount: bigint;
   transfer: Step | undefined;
   withdrawal: Step;
   short: Set<Step>;
@@ -109,13 +110,13 @@ function PayoutRow(props: {
           data-kind="payout"
           data-index={props.index}
           data-account={props.account}
-          data-amount={props.amount}
+          data-amount={props.amount.toString()}
           sx={{ borderColor: "#cac4d0" }}
         >
           <CardContent>
             <Box sx={{ display: "flex", justifyContent: "space-between" }}>
               <Typography variant="subtitle1">{props.account}</Typography>
-              <Typography variant="h5">{props.amount}</Typography>
+              <Typography variant="h5">{formatAmount(props.amount)}</Typography>
             </Box>
             {props.transfer === undefined ? null : (
               <StepFields
