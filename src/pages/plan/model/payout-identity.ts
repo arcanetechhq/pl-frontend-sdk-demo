@@ -6,28 +6,10 @@ import {
   type PoolView,
   type PreparedDepositInvocation,
 } from "@arcanetech/privacy-sdk-automatization-client";
-import {
-  planToJson,
-  restorePlanValue,
-  type Plan,
-  type Row,
-} from "@arcanetech/privacy-sdk-automatization-plan";
-import { comparePayoutTime, payoutIntervals } from "./schedule.ts";
+import type { Plan, Row } from "@arcanetech/privacy-sdk-automatization-plan";
 
-export const UNREGISTERED_RECEIPT =
-  "An Unregistered recipient can receive only a Public receipt.";
-export const MISMATCHED_RECIPIENT =
-  "This account cannot receive a Private receipt.";
-export const UNCHECKED_RECIPIENT = "Couldn't check this recipient.";
 export const CONNECTED_RECEIPT =
   "This Private receipt goes to the connected account. Another wallet cannot spend it.";
-
-export interface PayoutDraft {
-  readonly account: string;
-  readonly amount: bigint;
-  readonly at?: number;
-  readonly receipt: "public" | "private";
-}
 
 export interface PlanTransactionView {
   readonly id: string;
@@ -48,12 +30,6 @@ export interface PlanView {
   readonly done?: number;
   readonly total?: number;
   readonly awaitingSignature: boolean;
-}
-
-export interface RegistryLookup {
-  readonly status: string;
-  readonly owner?: string;
-  readonly privateAddress?: string;
 }
 
 export interface PlanHost {
@@ -100,19 +76,12 @@ export interface ProgressMemory {
 }
 
 export interface IdentityPorts {
-  readonly now: () => number;
   readonly decimals: number;
-  readonly lookup: (account: string, wallet: string) => Promise<RegistryLookup>;
   readonly ownerOf: (
     privateAddress: string,
     wallet: string,
   ) => Promise<string | undefined>;
   readonly plans: PlanHost;
-  readonly storage: {
-    read(): string | null;
-    write(value: string): void;
-    clear(): void;
-  };
   readonly sign: (
     invocation: PreparedDepositInvocation,
     wallet: string,
@@ -120,22 +89,10 @@ export interface IdentityPorts {
   readonly memory: ProgressMemory;
 }
 
-export type RecipientInspection =
-  | { readonly privateReceipt: true }
-  | { readonly privateReceipt: false; readonly message: string };
-
-export type ReviewResult =
-  | { readonly ok: true; readonly view: PlanView }
-  | { readonly ok: false; readonly message: string; readonly account?: string };
-
 interface StoredPayout {
   readonly account: string;
   readonly receipt: "public" | "private";
   readonly at?: number;
-}
-
-interface ResolvedDraft extends PayoutDraft {
-  readonly composeAccount: string;
 }
 
 export function receiptNotice(
@@ -147,114 +104,6 @@ export function receiptNotice(
     return CONNECTED_RECEIPT;
   }
   return undefined;
-}
-
-export async function inspectRecipient(
-  ports: IdentityPorts,
-  account: string,
-  wallet: string,
-): Promise<RecipientInspection> {
-  try {
-    return inspectionFrom(await ports.lookup(account, wallet), account);
-  } catch {
-    return { privateReceipt: false, message: UNCHECKED_RECIPIENT };
-  }
-}
-
-export async function openReview(
-  ports: IdentityPorts,
-  drafts: readonly PayoutDraft[],
-  wallet: string,
-): Promise<ReviewResult> {
-  try {
-    const ordered = await resolveDrafts(ports, drafts, wallet);
-    if (!ordered.ok) {
-      return ordered;
-    }
-    const intervals = payoutIntervals(ordered.drafts, ports.now());
-    let plan = await ports.plans.compose(
-      ordered.drafts.map((draft) => ({
-        account: draft.composeAccount,
-        amount: draft.amount,
-        delivery: draft.receipt,
-      })),
-    );
-    let payoutIndex = 0;
-    for (const [rowIndex, row] of plan.rows.entries()) {
-      if (row.kind !== "payout") {
-        continue;
-      }
-      const interval = intervals[payoutIndex];
-      payoutIndex += 1;
-      if (interval === undefined) {
-        continue;
-      }
-      plan = await ports.plans.replaceStepInterval(
-        plan,
-        { rowIndex, role: "withdrawal" },
-        interval,
-      );
-    }
-    const covered = await ports.plans.coverFees(plan);
-    const payouts = ordered.drafts.map((draft) => ({
-      account: draft.account,
-      receipt: draft.receipt,
-      ...(draft.at === undefined ? {} : { at: draft.at }),
-    }));
-    writePreview(ports, { plan: covered, payouts });
-    return {
-      ok: true,
-      view: viewOf(covered, payouts, new Map(), wallet, ports.decimals),
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      message: publicError(error, "Could not create the plan."),
-    };
-  }
-}
-
-export function readReview(
-  ports: IdentityPorts,
-  wallet: string,
-): PlanView | undefined {
-  const preview = readPreview(ports);
-  if (preview === undefined) {
-    return undefined;
-  }
-  return viewOf(
-    preview.plan,
-    preview.payouts,
-    new Map(),
-    wallet,
-    ports.decimals,
-  );
-}
-
-export function discardReview(ports: IdentityPorts): void {
-  ports.storage.clear();
-}
-
-export async function signReview(
-  ports: IdentityPorts,
-  wallet: string,
-): Promise<{ id: string }> {
-  const preview = readPreview(ports);
-  if (preview === undefined) {
-    throw new Error("Create a plan from the dashboard.");
-  }
-  try {
-    const invocation = await ports.plans.initialDepositInvocation(
-      preview.plan,
-      wallet,
-    );
-    const signature = await ports.sign(invocation, wallet);
-    const saved = await ports.plans.confirm(preview.plan, signature, wallet);
-    ports.storage.clear();
-    return saved;
-  } catch (error) {
-    throw new Error(publicError(error, "Request failed."));
-  }
 }
 
 export async function showProgress(
@@ -305,59 +154,6 @@ export async function signProgressDeposit(
   } catch (error) {
     throw new Error(publicError(error, "Wallet did not sign"));
   }
-}
-
-function inspectionFrom(
-  lookup: RegistryLookup,
-  account: string,
-): RecipientInspection {
-  if (lookup.status !== "registered" || !lookup.privateAddress) {
-    return { privateReceipt: false, message: UNREGISTERED_RECEIPT };
-  }
-  if (lookup.owner !== account) {
-    return { privateReceipt: false, message: MISMATCHED_RECIPIENT };
-  }
-  return { privateReceipt: true };
-}
-
-async function resolveDrafts(
-  ports: IdentityPorts,
-  drafts: readonly PayoutDraft[],
-  wallet: string,
-): Promise<
-  | { readonly ok: true; readonly drafts: ResolvedDraft[] }
-  | { readonly ok: false; readonly message: string; readonly account: string }
-> {
-  const resolved: ResolvedDraft[] = [];
-  for (const draft of drafts) {
-    if (draft.receipt === "public") {
-      resolved.push({ ...draft, composeAccount: draft.account });
-      continue;
-    }
-    let lookup: RegistryLookup;
-    try {
-      lookup = await ports.lookup(draft.account, wallet);
-    } catch {
-      return {
-        ok: false,
-        message: UNCHECKED_RECIPIENT,
-        account: draft.account,
-      };
-    }
-    const inspection = inspectionFrom(lookup, draft.account);
-    if (!inspection.privateReceipt || !lookup.privateAddress) {
-      return {
-        ok: false,
-        message: inspection.privateReceipt
-          ? UNREGISTERED_RECEIPT
-          : inspection.message,
-        account: draft.account,
-      };
-    }
-    resolved.push({ ...draft, composeAccount: lookup.privateAddress });
-  }
-  resolved.sort(comparePayoutTime);
-  return { ok: true, drafts: resolved };
 }
 
 function viewOf(
@@ -417,7 +213,11 @@ function payoutRow(
   waitingRow: number | undefined,
 ): PlanRowView {
   const presented = presentation(row.account, known, owner);
-  const notice = receiptNotice(presented.gAddress ?? "", wallet, presented.receipt);
+  const notice = receiptNotice(
+    presented.gAddress ?? "",
+    wallet,
+    presented.receipt,
+  );
   return {
     heading: heading(presented.gAddress, presented.receipt),
     amount: formatPlanAmount(row.amount, decimals),
@@ -470,7 +270,9 @@ function timingLines(
     lines.push(`Transfer waits ${row.transfer.interval.toString()} ms`);
   }
   const asSoonAsPossible =
-    known !== undefined ? known.at === undefined : row.withdrawal.interval === 0n;
+    known !== undefined
+      ? known.at === undefined
+      : row.withdrawal.interval === 0n;
   lines.push(
     asSoonAsPossible
       ? "Pays as soon as possible"
@@ -503,7 +305,9 @@ function payoutTransactions(
   ];
 }
 
-function bareTransactions(transactionId: string | undefined): PlanTransactionView[] {
+function bareTransactions(
+  transactionId: string | undefined,
+): PlanTransactionView[] {
   if (transactionId === undefined || transactionId.length === 0) {
     return [];
   }
@@ -570,14 +374,21 @@ function executionCount(
     const shown = progress.rows[index];
     const steps =
       row.kind === "deposit"
-        ? [{ recorded: recorded(row.step.transactionId), executed: shown?.kind === "deposit" && shown.step.executed }]
+        ? [
+            {
+              recorded: recorded(row.step.transactionId),
+              executed: shown?.kind === "deposit" && shown.step.executed,
+            },
+          ]
         : [
             ...(row.transfer === undefined
               ? []
               : [
                   {
                     recorded: recorded(row.transfer.transactionId),
-                    executed: shown?.kind === "payout" && (shown.transfer?.executed ?? false),
+                    executed:
+                      shown?.kind === "payout" &&
+                      (shown.transfer?.executed ?? false),
                   },
                 ]),
             {
@@ -627,7 +438,10 @@ async function heldInvocation(
     return undefined;
   }
   const held = ports.memory.id === id ? ports.memory.invocation : undefined;
-  if (held !== undefined && waitingDeposit(plan, progress, held) !== undefined) {
+  if (
+    held !== undefined &&
+    waitingDeposit(plan, progress, held) !== undefined
+  ) {
     return held;
   }
   const next = await ports.plans.depositToSign(id, wallet);
@@ -646,59 +460,6 @@ function unsignedDeposit(plan: Plan, progress: PlanProgress): boolean {
       row.step.transactionId === undefined
     );
   });
-}
-
-function writePreview(
-  ports: IdentityPorts,
-  preview: { plan: Plan; payouts: readonly StoredPayout[] },
-): void {
-  ports.storage.write(
-    JSON.stringify({
-      plan: planToJson(preview.plan),
-      payouts: preview.payouts,
-    }),
-  );
-}
-
-function readPreview(
-  ports: IdentityPorts,
-): { plan: Plan; payouts: readonly StoredPayout[] } | undefined {
-  const raw = ports.storage.read();
-  if (raw === null) {
-    return undefined;
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) {
-      return undefined;
-    }
-    const body = parsed as { plan?: unknown; payouts?: unknown };
-    if (!Array.isArray(body.payouts)) {
-      return undefined;
-    }
-    return {
-      plan: restorePlanValue(body.plan) as Plan,
-      payouts: body.payouts.filter(isStoredPayout),
-    };
-  } catch {
-    return undefined;
-  }
-}
-
-function isStoredPayout(value: unknown): value is StoredPayout {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as {
-    account?: unknown;
-    receipt?: unknown;
-    at?: unknown;
-  };
-  return (
-    typeof record.account === "string" &&
-    (record.receipt === "public" || record.receipt === "private") &&
-    (record.at === undefined || typeof record.at === "number")
-  );
 }
 
 function publicError(error: unknown, fallback: string): string {

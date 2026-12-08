@@ -5,8 +5,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 
 const wasmFileName = "client_sdk_wasm_bg.wasm";
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const wasmSource = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
+  rootDir,
   "node_modules/@arcanetech/stellar-privacy-pool-zk-sdk/pkg",
   wasmFileName,
 );
@@ -102,6 +103,8 @@ export default defineConfig({
       "@stellar/stellar-sdk",
       "@arcanetech/privacy-sdk-stellar",
       "@arcanetech/stellar-privacy-pool-zk-sdk",
+      "circomlibjs",
+      "blake2b",
     ],
   },
   resolve: {

@@ -1,6 +1,7 @@
 import { KitEventType } from "@creit-tech/stellar-wallets-kit/types";
 import { initWalletKit, StellarWalletsKit } from "@entities/wallet";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { fetchPublicXlmBalance } from "@shared/api/privacy";
 import { PlanStateContext, type PlanState } from "../model/use-plan-state";
 
 const FUNDED_KEY = "plan-funded-accounts";
@@ -9,17 +10,52 @@ export function PlanStateProvider(props: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState("");
   const [funded, setFunded] = useState(false);
+  const [checkingBalance, setCheckingBalance] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     initWalletKit();
     let alive = true;
+    let request = 0;
     const apply = (next: string) => {
       if (!alive) {
         return;
       }
+      const ticket = ++request;
       setAccount(next);
-      setFunded(next.length > 0 && readFunded().includes(next));
+      if (next.length === 0) {
+        setFunded(false);
+        setCheckingBalance(false);
+        return;
+      }
+      const remembered = readFunded().includes(next);
+      setFunded(remembered);
+      setCheckingBalance(!remembered);
+      void fetchPublicXlmBalance(next)
+        .then((balance) => {
+          if (!alive || ticket !== request) {
+            return;
+          }
+          if (balance.amount > 0n) {
+            rememberFunded(next);
+            setFunded(true);
+          }
+        })
+        .catch((caught: unknown) => {
+          if (!alive || ticket !== request || remembered) {
+            return;
+          }
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Could not check the XLM balance",
+          );
+        })
+        .finally(() => {
+          if (alive && ticket === request) {
+            setCheckingBalance(false);
+          }
+        });
     };
     const offState = StellarWalletsKit.on(
       KitEventType.STATE_UPDATED,
@@ -54,6 +90,7 @@ export function PlanStateProvider(props: { children: ReactNode }) {
       ready,
       account,
       funded,
+      checkingBalance,
       error,
       markFunded() {
         rememberFunded(account);
@@ -61,7 +98,7 @@ export function PlanStateProvider(props: { children: ReactNode }) {
       },
       setError,
     }),
-    [ready, account, funded, error],
+    [ready, account, funded, checkingBalance, error],
   );
 
   return (

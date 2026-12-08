@@ -1,84 +1,69 @@
-import { Dialog, DialogContent, DialogTitle, Typography } from "@mui/material";
-import { initWalletKit, StellarWalletsKit } from "@entities/wallet";
 import { standConfig } from "@shared/config";
-import { Button } from "@shared/ui";
 
 export function AccountGate(props: {
   account: string;
   ready: boolean;
+  checkingBalance: boolean;
   onFunded(): void;
   onError(message: string): void;
 }) {
   if (!props.ready) {
-    return null;
-  }
-  if (props.account.length > 0) {
     return (
-      <FundDialog
-        account={props.account}
-        onFunded={props.onFunded}
-        onError={props.onError}
-      />
+      <section className="panel">
+        <h2>Connecting wallet</h2>
+        <p>Checking the connected Freighter account.</p>
+      </section>
+    );
+  }
+  if (props.checkingBalance) {
+    return (
+      <section className="panel">
+        <h2>Checking XLM</h2>
+        <p>Looking up the public balance for {props.account}.</p>
+      </section>
+    );
+  }
+  if (props.account.length === 0) {
+    return (
+      <section className="panel empty-state">
+        <h2>Connect Freighter</h2>
+        <p>
+          Use the wallet button to review and sign a disbursement on Stellar
+          testnet.
+        </p>
+      </section>
     );
   }
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-8">
-      <Typography>Connect a wallet to build a Plan.</Typography>
-      <Button
-        data-testid="connect-wallet"
+    <section className="panel">
+      <h2>Add XLM</h2>
+      <p>Fund {props.account} with testnet XLM before signing a disbursement.</p>
+      <button
+        type="button"
+        data-testid="fund-faucet"
         onClick={() => {
-          initWalletKit();
-          void StellarWalletsKit.authModal().catch((error: unknown) => {
-            props.onError(
-              error instanceof Error ? error.message : "Wallet did not connect",
-            );
-          });
+          void fetch(`${standConfig.apiBase}/plans/faucet`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ address: props.account }),
+          })
+            .then(async (response) => {
+              if (!response.ok) {
+                throw new Error(await response.text());
+              }
+              props.onFunded();
+            })
+            .catch((error: unknown) => {
+              props.onError(
+                error instanceof Error
+                  ? error.message
+                  : "Friendbot did not fund the wallet",
+              );
+            });
         }}
       >
-        Connect wallet
-      </Button>
-    </div>
-  );
-}
-
-function FundDialog(props: {
-  account: string;
-  onFunded(): void;
-  onError(message: string): void;
-}) {
-  return (
-    <Dialog open>
-      <DialogTitle>Add XLM</DialogTitle>
-      <DialogContent>
-        <Typography sx={{ mb: 2 }}>
-          Fund {props.account} with XLM before creating a Plan.
-        </Typography>
-        <Button
-          data-testid="fund-faucet"
-          onClick={() => {
-            void fetch(`${standConfig.apiBase}/plans/faucet`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ address: props.account }),
-            })
-              .then(async (response) => {
-                if (!response.ok) {
-                  throw new Error(await response.text());
-                }
-                props.onFunded();
-              })
-              .catch((error: unknown) => {
-                props.onError(
-                  error instanceof Error
-                    ? error.message
-                    : "Friendbot did not fund the wallet",
-                );
-              });
-          }}
-        >
-          Faucet
-        </Button>
-      </DialogContent>
-    </Dialog>
+        Faucet
+      </button>
+    </section>
   );
 }

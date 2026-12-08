@@ -4,6 +4,7 @@ export interface PlanState {
   readonly ready: boolean;
   readonly account: string;
   readonly funded: boolean;
+  readonly checkingBalance: boolean;
   readonly error: string;
   markFunded(): void;
   setError(message: string): void;

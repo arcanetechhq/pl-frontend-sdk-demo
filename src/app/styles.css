@@ -87,13 +87,6 @@ button:disabled {
   gap: 16px;
 }
 
-.plan-nav {
-  align-self: center;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
 .eyebrow {
   margin: 0 0 4px;
   text-transform: uppercase;
@@ -302,7 +295,7 @@ code {
 
 .actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -390,6 +383,15 @@ code {
   gap: 12px;
 }
 
+.modal-backdrop:has(.modal-wide) {
+  overflow: auto;
+  place-items: safe center;
+}
+
+.modal-wide {
+  width: min(640px, 100%);
+}
+
 .modal form,
 .modal label {
   display: grid;
@@ -405,13 +407,22 @@ code {
 
 .payout-plan fieldset,
 .plan-sequence article {
+  display: grid;
+  gap: 4px;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
+  background: #10131a;
+}
+
+.tx-link {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  word-break: break-all;
 }
 
 .payout-plan input,
-.payout-plan select,
 .modal input {
   width: 100%;
   border: 1px solid var(--border);
@@ -420,6 +431,159 @@ code {
   border-radius: 10px;
   padding: 0.7rem 0.8rem;
   font: inherit;
+}
+
+.datetime-field,
+.receipt-field {
+  display: grid;
+  gap: 8px;
+  position: relative;
+}
+
+.datetime-trigger-row {
+  display: flex;
+  gap: 8px;
+}
+
+.datetime-trigger {
+  flex: 1;
+  width: auto;
+  border: 1px solid var(--border);
+  background: #10131a;
+  color: var(--text-h);
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+
+.datetime-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(320px, 100%);
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.datetime-month,
+.datetime-time {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.datetime-month strong {
+  text-align: center;
+}
+
+.datetime-month .button-secondary,
+.datetime-stepper .button-secondary {
+  padding: 0.35rem 0.7rem;
+}
+
+.datetime-weekdays,
+.datetime-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.datetime-weekdays span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.datetime-days button {
+  padding: 0.4rem 0;
+  background: transparent;
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.datetime-days button[data-outside] {
+  color: var(--muted);
+}
+
+.datetime-days button.is-selected {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.datetime-time {
+  grid-template-columns: 1fr 1fr;
+}
+
+.datetime-time label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.datetime-stepper {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.datetime-stepper output {
+  text-align: center;
+  color: var(--text-h);
+  font-size: 1rem;
+}
+
+.receipt-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.receipt-switch > span {
+  color: var(--muted);
+}
+
+.receipt-switch > span.is-active {
+  color: var(--text-h);
+}
+
+.receipt-switch button {
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #10131a;
+  border: 1px solid var(--border);
+}
+
+.receipt-switch button[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.receipt-switch button span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-h);
+  transform: translateX(0);
+}
+
+.receipt-switch button[aria-checked="true"] span {
+  transform: translateX(18px);
+  background: var(--accent-text);
 }
 
 .modal-actions {

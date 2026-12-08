@@ -10,9 +10,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
-          <Route path="/plan" element={<PlanShell />}>
+          <Route path="/disbursements" element={<PlanShell />}>
             <Route index element={<EditorPage />} />
-            <Route path="plans/:id" element={<ProgressPage />} />
+            <Route path=":id" element={<ProgressPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

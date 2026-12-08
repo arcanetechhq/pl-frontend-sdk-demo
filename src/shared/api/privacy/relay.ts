@@ -1,4 +1,4 @@
-import type { ExecuteOptions } from '@arcanetech/privacy-sdk-core'
+import type { ExecuteOptions } from "@arcanetech/privacy-sdk-core";
 import {
   createRelayApi,
   resolveRelayOrigin,
@@ -9,7 +9,7 @@ import {
   type NewPrivateOperation,
   type PendingPrivateOperation,
   type ProtocolRelayPorts,
-} from '@arcanetech/privacy-sdk-relay'
+} from "@arcanetech/privacy-sdk-relay";
 import {
   finalizeSpendOperationAtExecute,
   getPrivacyPoolService,
@@ -18,47 +18,59 @@ import {
   type StellarPreparedOperation,
   type StellarPrivacyClient,
   type StellarPrivateRecord,
-} from '@arcanetech/privacy-sdk-stellar'
-import { env } from '@shared/config'
-import { errorMessage } from '@shared/lib'
-import { ensurePrivateRecordsArray } from './store'
-import { getPrivacyClient, getTransactEnvironment } from './bootstrap'
-import { saveIncomingPrivateNote, type IncomingPrivateNote } from './incomingNotes'
-import { readEscrowSendHint, saveIncomingEscrowTransfer, savePendingEscrowTransfer } from './pendingEscrow'
+} from "@arcanetech/privacy-sdk-stellar";
+import { env } from "@shared/config";
+import { errorMessage } from "@shared/lib";
+import { ensurePrivateRecordsArray } from "./store";
+import { getPrivacyClient, getTransactEnvironment } from "./bootstrap";
+import {
+  saveIncomingPrivateNote,
+  type IncomingPrivateNote,
+} from "./incomingNotes";
+import {
+  readEscrowSendHint,
+  saveIncomingEscrowTransfer,
+  savePendingEscrowTransfer,
+} from "./pendingEscrow";
 
-const relayStore = new Map<string, PendingPrivateOperation>()
+const relayStore = new Map<string, PendingPrivateOperation>();
 
 function storeKey(walletPublicKey: string, operationId: string) {
-  return `${walletPublicKey}:${operationId}`
+  return `${walletPublicKey}:${operationId}`;
 }
 
-function toDelivery(record: StellarPreparedOperation['outputRecords'][number]): DeliveryOutboxEntry {
+function toDelivery(
+  record: StellarPreparedOperation["outputRecords"][number],
+): DeliveryOutboxEntry {
   return {
-    recipientPrivateAddress: record.privateAddress ?? '',
+    recipientPrivateAddress: record.privateAddress ?? "",
     commitmentHex: record.commitmentHex ?? record.id,
     coinNote: (record.coinNote ?? {}) as Record<string, string>,
-    depositScalarHex: record.depositScalarHex ?? '',
+    depositScalarHex: record.depositScalarHex ?? "",
     precommitementHex: record.precommitementHex,
     assetId: record.asset,
     amountDisplay: record.amountDisplay ?? Number(record.amount),
-  }
+  };
 }
 
 function createRelayPorts(
   client: StellarPrivacyClient,
   context: {
-    prepared: StellarPreparedOperation
-    senderPrivateAddress: string
-    walletPublicKey: string
-    counterparty: string
-    amount: bigint
+    prepared: StellarPreparedOperation;
+    senderPrivateAddress: string;
+    walletPublicKey: string;
+    counterparty: string;
+    amount: bigint;
   },
 ): ProtocolRelayPorts {
-  const origin = resolveRelayOrigin(env.relayOrigin)
+  const origin = resolveRelayOrigin(env.relayOrigin);
   return {
     store: {
       save: async (operation) => {
-        relayStore.set(storeKey(operation.walletPublicKey, operation.id), operation)
+        relayStore.set(
+          storeKey(operation.walletPublicKey, operation.id),
+          operation,
+        );
       },
       list: async (walletPublicKey) =>
         [...relayStore.values()].filter(
@@ -69,8 +81,8 @@ function createRelayPorts(
     },
     submitDirect: async () => {
       throw new Error(
-        'This private operation must go through Protocol Relay and cannot be submitted from the wallet.',
-      )
+        "This private operation must go through Protocol Relay and cannot be submitted from the wallet.",
+      );
     },
     finalizeLocalState: async ({ txId }) => {
       await commitPreparedRecords({
@@ -80,62 +92,64 @@ function createRelayPorts(
         counterparty: context.counterparty,
         amount: context.amount,
         receipt: { operationId: txId, confirmed: true },
-      })
+      });
     },
     drainDeliveries: async ({ txId }) => {
       await drainOwnDeliveries({
         prepared: context.prepared,
         senderPrivateAddress: context.senderPrivateAddress,
         txId,
-      })
+      });
     },
     persistUserTransaction: ({ txId }) => {
       void client.setTransactionStatus({
         txHash: txId,
-        status: 'success',
+        status: "success",
         createdAt: new Date().toISOString(),
-      })
+      });
     },
     ...(origin
       ? { relayConfig: { origin }, relayApi: createRelayApi({ origin }) }
       : {}),
-  }
+  };
 }
 
-function storageCommitReceipt(error: unknown): {
-  operationId?: string
-  confirmed?: boolean
-} | undefined {
-  if (!error || typeof error !== 'object') {
-    return undefined
+function storageCommitReceipt(error: unknown):
+  | {
+      operationId?: string;
+      confirmed?: boolean;
+    }
+  | undefined {
+  if (!error || typeof error !== "object") {
+    return undefined;
   }
   const value = error as {
-    stage?: string
-    details?: { receipt?: { operationId?: string; confirmed?: boolean } }
+    stage?: string;
+    details?: { receipt?: { operationId?: string; confirmed?: boolean } };
+  };
+  if (value.stage !== "storageCommit") {
+    return undefined;
   }
-  if (value.stage !== 'storageCommit') {
-    return undefined
-  }
-  return value.details?.receipt ?? {}
+  return value.details?.receipt ?? {};
 }
 
 function withReceiptFields(
   record: StellarPrivateRecord,
   receipt?: { operationId?: string; confirmed?: boolean },
 ): StellarPrivateRecord {
-  const nextStatus = receipt?.confirmed ? 'finalized' : record.status
+  const nextStatus = receipt?.confirmed ? "finalized" : record.status;
   return {
     ...record,
     ...(receipt?.operationId ? { txHash: receipt.operationId } : {}),
     ...(nextStatus === undefined ? {} : { status: nextStatus }),
-  }
+  };
 }
 
 function isSenderOwnedRecord(
   record: { privateAddress?: string },
   senderPrivateAddress: string,
 ) {
-  return record.privateAddress === senderPrivateAddress
+  return record.privateAddress === senderPrivateAddress;
 }
 
 function toIncomingPrivateNote(
@@ -143,17 +157,17 @@ function toIncomingPrivateNote(
   txHash?: string,
 ): IncomingPrivateNote | undefined {
   if (!record.privateAddress) {
-    return undefined
+    return undefined;
   }
-  const coin = record.coinNote
+  const coin = record.coinNote;
   const coinNote =
     coin &&
-    typeof coin.value === 'string' &&
-    typeof coin.nullifier === 'string' &&
-    typeof coin.secret === 'string' &&
-    typeof coin.commitment === 'string' &&
-    typeof coin.asset_hi === 'string' &&
-    typeof coin.asset_lo === 'string'
+    typeof coin.value === "string" &&
+    typeof coin.nullifier === "string" &&
+    typeof coin.secret === "string" &&
+    typeof coin.commitment === "string" &&
+    typeof coin.asset_hi === "string" &&
+    typeof coin.asset_lo === "string"
       ? {
           value: coin.value,
           nullifier: coin.nullifier,
@@ -161,9 +175,11 @@ function toIncomingPrivateNote(
           commitment: coin.commitment,
           asset_hi: coin.asset_hi,
           asset_lo: coin.asset_lo,
-          ...(coin.application_id ? { application_id: coin.application_id } : {}),
+          ...(coin.application_id
+            ? { application_id: coin.application_id }
+            : {}),
         }
-      : undefined
+      : undefined;
   return {
     id: record.id,
     asset: record.asset,
@@ -173,10 +189,14 @@ function toIncomingPrivateNote(
     ...(record.commitmentHex ? { commitmentHex: record.commitmentHex } : {}),
     ...(record.nullifierHex ? { nullifierHex: record.nullifierHex } : {}),
     ...(txHash || record.txHash ? { txHash: txHash || record.txHash } : {}),
-    ...(record.depositScalarHex ? { depositScalarHex: record.depositScalarHex } : {}),
-    ...(record.precommitementHex ? { precommitementHex: record.precommitementHex } : {}),
+    ...(record.depositScalarHex
+      ? { depositScalarHex: record.depositScalarHex }
+      : {}),
+    ...(record.precommitementHex
+      ? { precommitementHex: record.precommitementHex }
+      : {}),
     ...(coinNote ? { coinNote } : {}),
-  }
+  };
 }
 
 function mailboxRecipientOutputs(
@@ -185,58 +205,62 @@ function mailboxRecipientOutputs(
   txHash?: string,
 ) {
   if (prepared.transactArtifacts?.escrowSend) {
-    return
+    return;
   }
   for (const record of prepared.outputRecords) {
     if (isSenderOwnedRecord(record, senderPrivateAddress)) {
-      continue
+      continue;
     }
-    const note = toIncomingPrivateNote(record, txHash)
+    const note = toIncomingPrivateNote(record, txHash);
     if (note) {
-      saveIncomingPrivateNote(note)
+      saveIncomingPrivateNote(note);
     }
   }
 }
 
 async function commitPreparedRecords(input: {
-  prepared: StellarPreparedOperation
-  senderPrivateAddress: string
-  walletPublicKey: string
-  counterparty: string
-  amount: bigint
-  receipt?: { operationId?: string; confirmed?: boolean }
+  prepared: StellarPreparedOperation;
+  senderPrivateAddress: string;
+  walletPublicKey: string;
+  counterparty: string;
+  amount: bigint;
+  receipt?: { operationId?: string; confirmed?: boolean };
 }) {
-  ensurePrivateRecordsArray()
-  const client = getPrivacyClient()
-  const escrowSend = Boolean(input.prepared.transactArtifacts?.escrowSend)
+  ensurePrivateRecordsArray();
+  const client = getPrivacyClient();
+  const escrowSend = Boolean(input.prepared.transactArtifacts?.escrowSend);
   const ownOutputs = input.prepared.outputRecords.filter((record) =>
     isSenderOwnedRecord(record, input.senderPrivateAddress),
-  )
+  );
   if (ownOutputs.length > 0) {
     await client.state.savePrivateRecords(
       ownOutputs.map((record) => withReceiptFields(record, input.receipt)),
-    )
+    );
   }
   if (input.prepared.consumedRecords.length > 0) {
-    await client.state.markPrivateRecordsUsed(input.prepared.consumedRecords)
+    await client.state.markPrivateRecordsUsed(input.prepared.consumedRecords);
   }
   mailboxRecipientOutputs(
     input.prepared,
     input.senderPrivateAddress,
     input.receipt?.operationId,
-  )
+  );
   if (escrowSend) {
     const txHash =
-      input.receipt?.operationId || input.prepared.submissionPayload.operationId || crypto.randomUUID()
-    const hint = readEscrowSendHint(input.counterparty)
+      input.receipt?.operationId ||
+      input.prepared.submissionPayload.operationId ||
+      crypto.randomUUID();
+    const hint = readEscrowSendHint(input.counterparty);
     savePendingEscrowTransfer(input.walletPublicKey, {
       id: txHash,
-      ...(input.receipt?.operationId ? { txHash: input.receipt.operationId } : {}),
+      ...(input.receipt?.operationId
+        ? { txHash: input.receipt.operationId }
+        : {}),
       recipient: input.counterparty,
       amount: input.amount.toString(),
       createdAt: new Date().toISOString(),
-      status: 'waiting_for_recipient',
-    })
+      status: "waiting_for_recipient",
+    });
     if (hint && input.receipt?.operationId) {
       saveIncomingEscrowTransfer(input.counterparty, {
         id: txHash,
@@ -245,30 +269,34 @@ async function commitPreparedRecords(input: {
         amount: input.amount.toString(),
         nonceDecimal: hint.nonceDecimal,
         createdAt: new Date().toISOString(),
-        status: 'waiting_to_accept',
-      })
+        status: "waiting_to_accept",
+      });
     }
   }
 }
 
 async function drainOwnDeliveries(input: {
-  prepared: StellarPreparedOperation
-  senderPrivateAddress: string
-  txId: string
+  prepared: StellarPreparedOperation;
+  senderPrivateAddress: string;
+  txId: string;
 }) {
-  mailboxRecipientOutputs(input.prepared, input.senderPrivateAddress, input.txId)
+  mailboxRecipientOutputs(
+    input.prepared,
+    input.senderPrivateAddress,
+    input.txId,
+  );
   const ownOutputs = input.prepared.outputRecords.filter((record) =>
     isSenderOwnedRecord(record, input.senderPrivateAddress),
-  )
+  );
   if (ownOutputs.length === 0) {
-    return
+    return;
   }
-  const client = getPrivacyClient()
+  const client = getPrivacyClient();
   await client.upsertPrivateRecords(
     ownOutputs.map((record) =>
       withReceiptFields(record, { operationId: input.txId, confirmed: true }),
     ),
-  )
+  );
 }
 
 async function finalizePreparedOperation(
@@ -276,54 +304,59 @@ async function finalizePreparedOperation(
   onEvent?: (message: string) => void,
 ): Promise<StellarPreparedOperation> {
   if (prepared.transactArtifacts?.proofHex) {
-    return prepared
+    return prepared;
   }
-  onEvent?.('Generating zero-knowledge proof…')
+  onEvent?.("Generating zero-knowledge proof…");
   const finalized = await finalizeSpendOperationAtExecute(
     prepared,
     getTransactEnvironment(),
     getPrivacyPoolService(),
-  )
-  prepared.transactArtifacts = finalized.transactArtifacts
-  prepared.outputRecords = finalized.outputRecords
-  prepared.consumedRecords = finalized.consumedRecords
-  return prepared
+  );
+  prepared.transactArtifacts = finalized.transactArtifacts;
+  prepared.outputRecords = finalized.outputRecords;
+  prepared.consumedRecords = finalized.consumedRecords;
+  return prepared;
 }
 
 export async function submitPreparedOperation(input: {
-  prepared: StellarPreparedOperation
-  kind: 'deposit' | 'transfer' | 'withdraw'
-  walletPublicKey: string
-  counterparty: string
-  senderPrivateAddress: string
-  amount: bigint
-  execute: (options?: ExecuteOptions) => Promise<unknown>
-  onEvent?: (message: string) => void
+  prepared: StellarPreparedOperation;
+  kind: "deposit" | "transfer" | "withdraw";
+  walletPublicKey: string;
+  counterparty: string;
+  senderPrivateAddress: string;
+  amount: bigint;
+  execute: (options?: ExecuteOptions) => Promise<unknown>;
+  onEvent?: (message: string) => void;
 }) {
-  ensurePrivateRecordsArray()
-  const prepared = await finalizePreparedOperation(input.prepared, input.onEvent)
-  const method = requiredSubmissionMethod(prepared, env.zkConfigNonce)
-  if (method === 'direct') {
-    input.onEvent?.('Submitting with the connected wallet…')
+  ensurePrivateRecordsArray();
+  const prepared = await finalizePreparedOperation(
+    input.prepared,
+    input.onEvent,
+  );
+  const method = requiredSubmissionMethod(prepared, env.zkConfigNonce);
+  if (method === "direct") {
+    input.onEvent?.("Submitting with the connected wallet…");
     try {
       await input.execute({
         onEvent: (event) => {
-          if (event.status === 'begin') {
-            input.onEvent?.(`${event.stage} started`)
+          if (event.status === "begin") {
+            input.onEvent?.(`${event.stage} started`);
           }
-          if (event.status === 'error') {
+          if (event.status === "error") {
             input.onEvent?.(
-              errorMessage(event.error ?? event.message ?? `${event.stage} failed`),
-            )
+              errorMessage(
+                event.error ?? event.message ?? `${event.stage} failed`,
+              ),
+            );
           }
         },
-      })
+      });
     } catch (error) {
-      const receipt = storageCommitReceipt(error)
+      const receipt = storageCommitReceipt(error);
       if (!receipt) {
-        throw error
+        throw error;
       }
-      input.onEvent?.('Saving private notes…')
+      input.onEvent?.("Saving private notes…");
       await commitPreparedRecords({
         prepared,
         senderPrivateAddress: input.senderPrivateAddress,
@@ -331,29 +364,28 @@ export async function submitPreparedOperation(input: {
         counterparty: input.counterparty,
         amount: input.amount,
         receipt,
-      })
+      });
     }
-    return
+    return;
   }
 
   if (!resolveRelayOrigin(env.relayOrigin)) {
     throw new Error(
-      'This transfer needs Protocol Relay (private sender or unregistered recipient). Set VITE_RELAY_ORIGIN.',
-    )
+      "This transfer needs Protocol Relay (private sender or unregistered recipient). Set VITE_RELAY_ORIGIN.",
+    );
   }
 
-  const client = getPrivacyClient()
-  const relayPackage = serializeRelayPackage(
-    prepareRelayTransactPackageFromPrepared({
-      prepared,
-      poolSelector: env.poolContract,
-      zkConfigNonce: env.zkConfigNonce,
-    }),
-  )
+  const client = getPrivacyClient();
+  const relayPrepared = prepareRelayTransactPackageFromPrepared({
+    prepared,
+    poolSelector: env.poolContract,
+    zkConfigNonce: env.zkConfigNonce,
+  });
+  const relayPackage = serializeRelayPackage(relayPrepared);
   const operation: NewPrivateOperation = {
     id: prepared.submissionPayload.operationId || crypto.randomUUID(),
     walletPublicKey: input.walletPublicKey,
-    submissionPath: 'relay',
+    submissionPath: "relay",
     display: {
       kind: input.kind,
       assetId: env.assetId,
@@ -368,9 +400,9 @@ export async function submitPreparedOperation(input: {
     deliveryOutbox: prepared.outputRecords.map(toDelivery),
     relayPackage,
     escrowSend: Boolean(prepared.transactArtifacts?.escrowSend),
-  }
+  };
 
-  input.onEvent?.('Submitting through Protocol Relay…')
+  input.onEvent?.("Submitting through Protocol Relay…");
   const result = await submitAndAwaitPrivateOperation({
     ports: createRelayPorts(client, {
       prepared,
@@ -380,6 +412,6 @@ export async function submitPreparedOperation(input: {
       amount: input.amount,
     }),
     operation,
-  })
-  throwIfRelayUnsuccessful(result)
+  });
+  throwIfRelayUnsuccessful(result);
 }
