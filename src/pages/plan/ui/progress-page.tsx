@@ -52,7 +52,7 @@ export function ProgressPage() {
         });
     };
     tick();
-    const timer = setInterval(tick, 400);
+    const timer = setInterval(tick, 2000);
     return () => {
       stopped = true;
       clearInterval(timer);
