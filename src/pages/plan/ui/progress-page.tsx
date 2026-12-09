@@ -51,9 +51,7 @@ export function ProgressPage() {
 
   return (
     <section className="panel">
-      <h2>
-        Disbursement <span data-testid="plan-id">{id}</span>
-      </h2>
+      <h2>Disbursement</h2>
       {view === undefined ? (
         <p>Loading disbursement…</p>
       ) : (
