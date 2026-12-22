@@ -265,6 +265,26 @@ test("a sealed Plan matches progress only when its Plan ID equals the URL id", a
   assert.deepEqual(readSealedPlan(), preview.plan);
 });
 
+test("opening progress for a found URL Plan leaves a sealed Plan with a different Plan ID", async () => {
+  memory.clear();
+  const preview = previewPlan();
+  const other = otherPlan();
+  savePreview(preview);
+  saveSealed(other);
+  const host = memoryHost();
+  host.saved.set(remainderPlanId, preview.plan);
+
+  const outcome = await openProgress({
+    id: remainderPlanId,
+    plans: host,
+  });
+
+  assert.equal(outcome.page, "progress");
+  assert.equal(outcome.page === "progress" ? outcome.id : "", remainderPlanId);
+  assert.deepEqual(readSealedPlan(), other);
+  assert.deepEqual(readPreview()?.plan, preview.plan);
+});
+
 test("a progress read error that is not a missing Plan is shown without Retry", async () => {
   memory.clear();
   const preview = previewPlan();
@@ -509,6 +529,34 @@ function remainderPlan(): Plan {
               plaintext: { amount: 10_000_000n, accumulator: "acc" },
               commitment: remainderCommitment,
               nullifierHash: "nullifier-remainder",
+            },
+          ],
+        },
+      },
+      {
+        kind: "payout",
+        account: alice,
+        amount: 10_000_000n,
+        withdrawal: blankStep(),
+      },
+    ],
+  };
+}
+
+function otherPlan(): Plan {
+  return {
+    noteRandom: "cd",
+    rows: [
+      {
+        kind: "deposit",
+        amount: 10_000_000n,
+        step: {
+          ...blankStep(),
+          pinnedOutputs: [
+            {
+              plaintext: { amount: 10_000_000n, accumulator: "acc" },
+              commitment: "commitment-other",
+              nullifierHash: "nullifier-other",
             },
           ],
         },

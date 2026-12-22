@@ -126,7 +126,9 @@ export async function openProgress(input: {
 }): Promise<ProgressOutcome> {
   try {
     const plan = await input.plans.read(input.id);
-    clearFinishedConfirm();
+    if (await shouldClearSessionForProgress(input.id)) {
+      clearFinishedConfirm();
+    }
     return { page: "progress", id: input.id, plan };
   } catch (error) {
     if (error instanceof PlanNotFoundError) {
@@ -146,6 +148,14 @@ async function sealedMatches(id: string): Promise<boolean> {
   const sealed = readSealedPlan();
   if (sealed === undefined) {
     return false;
+  }
+  return (await planId(sealed)) === id;
+}
+
+async function shouldClearSessionForProgress(id: string): Promise<boolean> {
+  const sealed = readSealedPlan();
+  if (sealed === undefined) {
+    return true;
   }
   return (await planId(sealed)) === id;
 }
