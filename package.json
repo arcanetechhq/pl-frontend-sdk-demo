@@ -10,19 +10,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@arcanetech/privacy-sdk-automatization-client": "0.1.0",
-    "@arcanetech/privacy-sdk-automatization-plan": "0.1.0",
+    "@arcanetech/privacy-sdk-automatization-client": "0.2.1",
+    "@arcanetech/privacy-sdk-automatization-plan": "0.2.0",
     "@arcanetech/privacy-sdk-relay": "0.2.5",
     "@arcanetech/privacy-sdk-state-redux": "0.2.5",
-    "@arcanetech/privacy-sdk-stellar": "0.8.6",
-    "@arcanetech/stellar-privacy-pool-zk-sdk": "0.16.0",
+    "@arcanetech/privacy-sdk-stellar": "0.9.1",
+    "@arcanetech/stellar-privacy-pool-zk-sdk": "0.16.1",
     "@creit-tech/stellar-wallets-kit": "npm:@jsr/creit-tech__stellar-wallets-kit@^2.6.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/lab": "^9.0.0-beta.10",
     "@mui/material": "^9.5.0",
     "@reduxjs/toolkit": "^2.12.0",
-    "@stellar/stellar-sdk": "^16.3.0",
+    "@stellar/stellar-sdk": "17.5.0",
     "buffer": "^6.0.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -37,5 +37,8 @@
     "oxlint": "^1.81.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
+  },
+  "overrides": {
+    "@stellar/stellar-sdk": "17.5.0"
   }
 }

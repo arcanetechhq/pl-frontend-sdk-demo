@@ -54,8 +54,8 @@ function commitmentDecimal(commitmentHex: string): string {
 }
 
 function bytesOf(value: xdr.ScVal | undefined): Uint8Array | undefined {
-  if (value && value.switch().name === "scvBytes") {
-    return value.bytes();
+  if (value && value.type === "scvBytes") {
+    return value.bytes.toBytes();
   }
   return undefined;
 }
@@ -75,15 +75,15 @@ function bytesFromHex(hex: string): Uint8Array {
 }
 
 function tagFromEvent(value: xdr.ScVal): string | undefined {
-  if (value.switch().name !== "scvMap") {
+  if (value.type !== "scvMap") {
     return undefined;
   }
-  for (const entry of value.map() ?? []) {
-    const key = entry.key();
-    if (key.switch().name !== "scvSymbol" || key.sym().toString() !== "tag") {
+  for (const entry of value.map ?? []) {
+    const key = entry.key;
+    if (key.type !== "scvSymbol" || key.sym.toString() !== "tag") {
       continue;
     }
-    const bytes = bytesOf(entry.val());
+    const bytes = bytesOf(entry.val);
     return bytes ? hexOf(bytes).padStart(TAG_HEX_LENGTH, "0") : undefined;
   }
   return undefined;
@@ -102,9 +102,9 @@ async function outputNoteTag(
         contractIds: [env.poolContract],
         topics: [
           [
-            xdr.ScVal.scvSymbol("audit").toXDR("base64"),
-            xdr.ScVal.scvSymbol("output_note").toXDR("base64"),
-            xdr.ScVal.scvBytes(bytesFromHex(commitmentHex)).toXDR("base64"),
+            xdr.ScVal.scvSymbol("audit").toXdr("base64"),
+            xdr.ScVal.scvSymbol("output_note").toXdr("base64"),
+            xdr.ScVal.scvBytes(bytesFromHex(commitmentHex)).toXdr("base64"),
           ],
         ],
       },

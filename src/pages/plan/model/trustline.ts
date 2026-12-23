@@ -97,12 +97,12 @@ async function readPayoutAsset(): Promise<PayoutAsset | undefined> {
 function assetFromInstance(
   instance: Awaited<ReturnType<rpc.Server["getContractInstance"]>>,
 ): PayoutAsset | undefined {
-  for (const entry of instance.storage() ?? []) {
-    const key = scValToNative(entry.key()) as unknown;
+  for (const entry of instance.storage ?? []) {
+    const key = scValToNative(entry.key) as unknown;
     if (!Array.isArray(key) || key[0] !== "AssetInfo") {
       continue;
     }
-    return payoutAsset(scValToNative(entry.val()));
+    return payoutAsset(scValToNative(entry.val));
   }
   throw new Error("Pool asset is missing");
 }
